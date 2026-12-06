@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Grow · Apple Watch Series 10 健康监测</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      background: radial-gradient(circle at 50% 0%, #161829 0%, #07070b 55%, #000000 100%);
+      color: #ffffff;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .phone-shell {
+      width: 100%;
+      max-width: 430px;
+      min-height: 100vh;
+      background: #000000;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+    @media (min-width: 520px) {
+      body {
+        padding: 20px 12px;
+        align-items: center;
+      }
+      .phone-shell {
+        min-height: 844px;
+        max-height: 900px;
+        height: 860px;
+        border-radius: 48px;
+        border: 7px solid #232329;
+        box-shadow: 0 32px 96px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.08);
+        overflow: hidden;
+      }
+    }
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      padding-bottom: 112px;
+      scrollbar-width: none;
+    }
+    .scroll-area::-webkit-scrollbar {
+      display: none;
+    }
+    .glass-nav {
+      background: rgba(30, 30, 36, 0.82);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+    }
+    .bento-card {
+      border-radius: 24px;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    .bento-card:active {
+      transform: scale(0.97);
+    }
+    .gradient-age {
+      background: linear-gradient(90deg, #4ade80 0%, #f472b6 55%, #fb7185 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .modal-backdrop {
+      background: rgba(0, 0, 0, 0.74);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(16px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes ecgDraw {
+      from { stroke-dashoffset: 420; }
+      to { stroke-dashoffset: 0; }
+    }
+    .ecg-line {
+      stroke-dasharray: 420;
+      animation: ecgDraw 2.2s linear infinite;
+    }
+    @keyframes orbBreathe {
+      0%, 100% { transform: scale(1); opacity: 0.88; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+    .orb-breathe {
+      animation: orbBreathe 4.2s ease-in-out infinite;
+    }
+    input[type="range"] {
+      accent-color: #34c759;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-shell">
+    <!-- Simulated iOS Status Bar -->
+    <div class="px-6 pt-3 pb-1 flex items-center justify-between text-xs font-semibold text-white/90 shrink-0">
+      <span id="status-time">00:25</span>
+      <div class="w-24 h-5 bg-[#121214] rounded-full border border-white/10 hidden sm:block"></div>
+      <div class="flex items-center gap-1.5">
+        <span class="inline-flex items-end gap-[1.5px] h-2.5">
+          <span class="w-[2.5px] h-1 bg-white rounded-sm"></span>
+          <span class="w-[2.5px] h-1.5 bg-white rounded-sm"></span>
+          <span class="w-[2.5px] h-2 bg-white rounded-sm"></span>
+          <span class="w-[2.5px] h-2.5 bg-white/40 rounded-sm"></span>
+        </span>
+        <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm-4.9-2.3l1.4 1.4C9.5 16.4 10.7 16 12 16s2.5.4 3.5 1.1l1.4-1.4C15.5 14.6 13.8 14 12 14s-3.5.6-4.9 1.7zm-2.8-2.8l1.4 1.4C7.3 12.9 9.5 12 12 12s4.7.9 6.3 2.3l1.4-1.4C17.7 11.1 15 10 12 10s-5.7 1.1-7.7 2.9z"/></svg>
+        <span class="px-1.5 py-[1px] rounded bg-emerald-400 text-black text-[10px] font-bold">86</span>
+      </div>
+    </div>
+
+    <!-- Main Scrollable Content -->
+    <main id="main-scroll" class="scroll-area px-4 pt-2">
+      <div id="tab-content"></div>
+    </main>
+
+    <!-- Floating Glassmorphic Bottom Tab Bar -->
+    <nav class="absolute bottom-4 left-3 right-3 z-30">
+      <div class="glass-nav rounded-[32px] p-1.5 grid grid-cols-5 gap-1">
+        <button data-tab="today" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-[24px] transition-colors">
+          <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+          <span class="text-[11px] font-medium">今天</span>
+        </button>
+        <button data-tab="body" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-[24px] transition-colors">
+          <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2"/><path d="M12 9v6m-4-4l4 1 4-1m-3 4l-2 6m2-6l2 6"/></svg>
+          <span class="text-[11px] font-medium">身体</span>
+        </button>
+        <button data-tab="care" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-[24px] transition-colors">
+          <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span class="text-[11px] font-medium">关心</span>
+        </button>
+        <button data-tab="challenges" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-[24px] transition-colors">
+          <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+          <span class="text-[11px] font-medium">挑战</span>
+        </button>
+        <button data-tab="insights" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-[24px] transition-colors">
+          <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg>
+          <span class="text-[11px] font-medium">洞悉</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- In-App Modal Container -->
+    <div id="modal-root" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3"></div>
+
+    <!-- Optional Floating FPS / Perf HUD -->
+    <div id="perf-hud" class="hidden fixed top-11 right-4 z-40 px-2.5 py-1 rounded-full bg-black/80 border border-emerald-400/40 text-[10px] font-mono text-emerald-300 shadow-lg pointer-events-none">
+      60 FPS · 0.0ms
+    </div>
+
+    <!-- In-App Toast -->
+    <div id="toast" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-[#2c2c2e] border border-white/15 text-white text-xs font-medium px-4 py-2 rounded-full shadow-xl"></div>
+  </div>
+
+  <script>
+    // ---------- App State ----------
+    const state = {
+      activeTab: 'today',
+      selectedDay: 6,
+      watchModel: 'Apple Watch Series 10',
+      watchBattery: 86,
+      lastSync: '刚刚已同步',
+      targets: {
+        steps: 9500,
+        sleepMin: 450, // 7h 30m
+        calories: 400,
+        mindfulMin: 1
+      },
+      days: {
+        6:  { steps: 0,     sleepMin: 445, calories: 0,   mindfulMin: 0, handwashDone: false, bpm: 64, hrv: 64, temp: 35.5, spo2: 96, weight: null, respRate: 14.5, apneaEvents: 1, noiseDb: 52, waterDepth: 0, waterTemp: null, ecgStatus: '窦性心律 · 64 BPM', ringMove: 0,   ringEx: 0,  ringStand: 0 },
+        7:  { steps: 6420,  sleepMin: 410, calories: 290, mindfulMin: 1, handwashDone: true,  bpm: 68, hrv: 54, temp: 35.6, spo2: 97, weight: 63.2, respRate: 15.2, apneaEvents: 2, noiseDb: 58, waterDepth: 1.8, waterTemp: 26.5, ecgStatus: '窦性心律 · 68 BPM', ringMove: 290, ringEx: 24, ringStand: 9 },
+        8:  { steps: 9850,  sleepMin: 465, calories: 430, mindfulMin: 3, handwashDone: true,  bpm: 64, hrv: 68, temp: 35.4, spo2: 98, weight: 63.0, respRate: 14.0, apneaEvents: 0, noiseDb: 49, waterDepth: 2.2, waterTemp: 27.0, ecgStatus: '窦性心律 · 64 BPM', ringMove: 430, ringEx: 38, ringStand: 12 },
+        9:  { steps: 8100,  sleepMin: 430, calories: 350, mindfulMin: 1, handwashDone: false, bpm: 67, hrv: 59, temp: 35.7, spo2: 96, weight: 62.9, respRate: 14.8, apneaEvents: 1, noiseDb: 63, waterDepth: 0, waterTemp: null, ecgStatus: '窦性心律 · 67 BPM', ringMove: 350, ringEx: 30, ringStand: 10 },
+        10: { steps: 10200, sleepMin: 480, calories: 460, mindfulMin: 5, handwashDone: true,  bpm: 62, hrv: 74, temp: 35.5, spo2: 97, weight: 62.8, respRate: 13.8, apneaEvents: 0, noiseDb: 46, waterDepth: 3.5, waterTemp: 25.8, ecgStatus: '窦性心律 · 62 BPM', ringMove: 460, ringEx: 42, ringStand: 12 },
+        11: { steps: 5300,  sleepMin: 390, calories: 220, mindfulMin: 0, handwashDone: true,  bpm: 71, hrv: 48, temp: 35.8, spo2: 95, weight: 63.1, respRate: 15.8, apneaEvents: 3, noiseDb: 68, waterDepth: 0, waterTemp: null, ecgStatus: '窦性心律 · 71 BPM', ringMove: 220, ringEx: 18, ringStand: 8 },
+        12: { steps: 3200,  sleepMin: 360, calories: 140, mindfulMin: 0, handwashDone: false, bpm: 73, hrv: 45, temp: 35.5, spo2: 96, weight: 63.0, respRate: 16.0, apneaEvents: 2, noiseDb: 54, waterDepth: 0, waterTemp: null, ecgStatus: '窦性心律 · 73 BPM', ringMove: 140, ringEx: 12, ringStand: 6 }
+      },
+      careFriends: [
+        { id: 'f1', name: '林小夏', avatar: '🌸', score: 88, status: '已完成 8,400 步', cheered: false },
+        { id: 'f2', name: '陈宇轩', avatar: '🏃', score: 100, status: '达成 100% Perfect Day', cheered: true },
+        { id: 'f3', name: '妈妈', avatar: '🌿', score: 72, status: '昨晚睡眠 7h 45m', cheered: false }
+      ],
+      challenges: [
+        { id: 'c1', title: '十二月万步挑战', desc: '本月累计 15 天达到 9,500 步', progress: 4, total: 15, joined: true, color: 'from-emerald-500 to-teal-600' },
+        { id: 'c2', title: '7 天规律作息', desc: '连续 7 天睡眠达标 7h 30m', progress: 2, total: 7, joined: false, color: 'from-purple-500 to-indigo-600' },
+        { id: 'c3', title: '正念呼吸周', desc: '每天至少完成 1 分钟正念练习', progress: 4, total: 7, joined: true, color: 'from-amber-500 to-rose-500' }
+      ]
+    };
+
+    let activeCharts = [];
+    const perfState = {
+      fps: 60,
+      renderMs: 0,
+      showHud: false,
+      importedCount: 0,
+      importedSource: ''
+    };
+    let _fpsFrames = 0;
+    let _fpsLast = performance.now();
+    let _rafId = null;
+
+    function startFpsLoop() {
+      if (_rafId) cancelAnimationFrame(_rafId);
+      function tick(now) {
+        _fpsFrames++;
+        if (now - _fpsLast >= 500) {
+          perfState.fps = Math.round((_fpsFrames * 1000) / (now - _fpsLast));
+          _fpsFrames = 0;
+          _fpsLast = now;
+          const hud = document.getElementById('perf-hud');
+          if (hud && perfState.showHud) {
+            hud.textContent = `${perfState.fps} FPS · ${perfState.renderMs.toFixed(1)}ms`;
+          }
+          const modalFps = document.getElementById('diag-fps');
+          if (modalFps) modalFps.textContent = `${perfState.fps} FPS`;
+        }
+        _rafId = requestAnimationFrame(tick);
+      }
+      _rafId = requestAnimationFrame(tick);
+    }
+
+    function togglePerfHud() {
+      perfState.showHud = !perfState.showHud;
+      const hud = document.getElementById('perf-hud');
+      if (hud) {
+        hud.classList.toggle('hidden', !perfState.showHud);
+        hud.textContent = `${perfState.fps} FPS · ${perfState.renderMs.toFixed(1)}ms`;
+      }
+      openDiagnosticsModal();
+    }
+
+    function openDiagnosticsModal() {
+      const domCount = document.getElementsByTagName('*').length;
+      const memMB = (performance && performance.memory && performance.memory.usedJSHeapSize)
+        ? `${(performance.memory.usedJSHeapSize / 1048576).toFixed(1)} MB`
+        : '浏览器未开放';
+      openModal(`
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-base font-bold">性能监控 & 手表数据导入</h3>
+          <button onclick="closeModal()" class="text-white/50 hover:text-white text-lg">✕</button>
+        </div>
+
+        <!-- Real-time Web Perf -->
+        <div class="bg-white/5 border border-white/10 rounded-2xl p-3 mb-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-emerald-300">实时渲染性能</span>
+            <button onclick="togglePerfHud()" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${perfState.showHud ? 'bg-emerald-500 text-black' : 'bg-white/10 text-white/75'}">
+              ${perfState.showHud ? '悬浮窗已开启 ✓' : '开启悬浮 FPS'}
+            </button>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5 text-center text-[11px]">
+            <div class="bg-black/40 rounded-xl py-2">
+              <div class="text-white/45 text-[10px]">帧率</div>
+              <div id="diag-fps" class="font-bold text-emerald-400">${perfState.fps} FPS</div>
+            </div>
+            <div class="bg-black/40 rounded-xl py-2">
+              <div class="text-white/45 text-[10px]">渲染耗时</div>
+              <div class="font-bold text-sky-300">${perfState.renderMs.toFixed(1)} ms</div>
+            </div>
+            <div class="bg-black/40 rounded-xl py-2">
+              <div class="text-white/45 text-[10px]">DOM 节点</div>
+              <div class="font-bold text-white">${domCount}</div>
+            </div>
+            <div class="bg-black/40 rounded-xl py-2">
+              <div class="text-white/45 text-[10px]">JS 内存</div>
+              <div class="font-bold text-amber-300">${memMB}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Apple Health Import -->
+        <div class="bg-white/5 border border-white/10 rounded-2xl p-3 mb-3">
+          <div class="text-xs font-bold text-white mb-1">导入 Apple Health 导出数据</div>
+          <p class="text-[11px] text-white/60 leading-relaxed mb-2.5">
+            网页无法直连手表蓝牙。请在 iPhone「健康」App 导出 <code class="text-white/85">export.xml</code> 或使用 JSON 文件，纯本地解析不上传。
+          </p>
+          <input id="health-file-input" type="file" accept=".xml,.json" class="hidden" onchange="handleHealthFileImport(event)" />
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="document.getElementById('health-file-input').click()" class="py-2.5 rounded-xl bg-blue-500 text-white font-bold text-xs">选择 XML / JSON</button>
+            <button onclick="downloadSampleHealthJson()" class="py-2.5 rounded-xl bg-white/10 text-white/85 font-bold text-xs">下载测试 JSON 样本</button>
+          </div>
+          ${perfState.importedSource ? `<div class="mt-2 text-[11px] text-emerald-400 font-medium">✓ 已从「${perfState.importedSource}」解析 ${perfState.importedCount} 条记录</div>` : ''}
+        </div>
+
+        <button onclick="syncWatchS10(); closeModal();" class="w-full py-2.5 rounded-2xl bg-emerald-500/20 border border-emerald-500/35 text-emerald-300 font-bold text-xs">模拟 Watch Series 10 快速同步</button>
+      `);
+    }
+
+    function downloadSampleHealthJson() {
+      const sample = {
+        device: 'Apple Watch Series 10',
+        days: {
+          6:  { steps: 8640, calories: 365, sleepMin: 455, bpm: 63, hrv: 69, spo2: 98, temp: 35.6, respRate: 14.2, apneaEvents: 0 },
+          7:  { steps: 10420, calories: 440, sleepMin: 470, bpm: 61, hrv: 74, spo2: 98, temp: 35.5, respRate: 13.9, apneaEvents: 0 }
+        }
+      };
+      const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'apple_watch_s10_sample.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已下载测试样本 JSON');
+    }
+
+    function handleHealthFileImport(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = String(e.target.result || '');
+        try {
+          if (file.name.toLowerCase().endsWith('.json')) {
+            const data = JSON.parse(text);
+            let count = 0;
+            if (data.days) {
+              Object.keys(data.days).forEach(k => {
+                if (state.days[k]) {
+                  Object.assign(state.days[k], data.days[k]);
+                  count++;
+                }
+              });
+            }
+            perfState.importedCount = count;
+            perfState.importedSource = file.name;
+            state.lastSync = '已导入本地 JSON';
+            closeModal();
+            // ---------- Native iOS WKWebView + HealthKit Bridge ----------
+    window.receiveHealthKitData = function(payload) {
+      if (!payload || payload.error) {
+        if (payload && payload.error) showToast('HealthKit: ' + payload.error);
+        return;
+      }
+      if (payload.today) {
+        const d = state.days[state.selectedDay];
+        Object.assign(d, payload.today);
+        if (payload.today.calories) d.ringMove = payload.today.calories;
+        if (payload.today.bpm) d.ecgStatus = '窦性心律 · ' + payload.today.bpm + ' BPM';
+        state.lastSync = 'HealthKit 真实同步';
+        render();
+        showToast('已读取 Apple Watch Series 10 真实健康数据');
+      }
+    };
+
+    const _origSyncWatch = syncWatchS10;
+    syncWatchS10 = function() {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.syncWatch) {
+        window.webkit.messageHandlers.syncWatch.postMessage('sync');
+        showToast('正在从 HealthKit 读取手表数据...');
+      } else {
+        _origSyncWatch();
+      }
+    };
+
+    render();
+    startFpsLoop();
+            showToast(`成功导入 ${count} 天健康数据`);
+          } else {
+            // Parse Apple Health export.xml via regex scan (handles large XML fast without blocking)
+            const typeMap = {
+              HKQuantityTypeIdentifierStepCount: 'steps',
+              HKQuantityTypeIdentifierActiveEnergyBurned: 'calories',
+              HKQuantityTypeIdentifierHeartRate: 'bpm',
+              HKQuantityTypeIdentifierHeartRateVariabilitySDNN: 'hrv',
+              HKQuantityTypeIdentifierOxygenSaturation: 'spo2',
+              HKQuantityTypeIdentifierAppleSleepingWristTemperature: 'temp',
+              HKQuantityTypeIdentifierRespiratoryRate: 'respRate',
+              HKQuantityTypeIdentifierBodyMass: 'weight'
+            };
+            const recRegex = /<Record\s+[^>]*type="([^"]+)"[^>]*startDate="(\d{4}-\d{2}-\d{2})[^"]*"[^>]*value="([^"]+)"/g;
+            const buckets = {};
+            let match;
+            let totalRecords = 0;
+            while ((match = recRegex.exec(text)) !== null) {
+              const key = typeMap[match[1]];
+              if (!key) continue;
+              const dateStr = match[2];
+              const val = parseFloat(match[3]);
+              if (Number.isNaN(val)) continue;
+              totalRecords++;
+              if (!buckets[dateStr]) buckets[dateStr] = {};
+              if (key === 'steps' || key === 'calories') {
+                buckets[dateStr][key] = (buckets[dateStr][key] || 0) + val;
+              } else {
+                buckets[dateStr][key] = key === 'spo2' && val <= 1 ? Math.round(val * 100) : val;
+              }
+            }
+            const sortedDates = Object.keys(buckets).sort().slice(-7);
+            if (sortedDates.length === 0) {
+              showToast('未在 XML 中识别到标准健康记录');
+              return;
+            }
+            const dayKeys = [6, 7, 8, 9, 10, 11, 12];
+            sortedDates.forEach((dt, idx) => {
+              const targetDay = dayKeys[idx];
+              const b = buckets[dt];
+              if (b.steps) state.days[targetDay].steps = Math.round(b.steps);
+              if (b.calories) {
+                state.days[targetDay].calories = Math.round(b.calories);
+                state.days[targetDay].ringMove = Math.round(b.calories);
+              }
+              if (b.bpm) state.days[targetDay].bpm = Math.round(b.bpm);
+              if (b.hrv) state.days[targetDay].hrv = Math.round(b.hrv);
+              if (b.spo2) state.days[targetDay].spo2 = Math.round(b.spo2);
+              if (b.temp) state.days[targetDay].temp = Number(b.temp.toFixed(1));
+              if (b.respRate) state.days[targetDay].respRate = Number(b.respRate.toFixed(1));
+              if (b.weight) state.days[targetDay].weight = Number(b.weight.toFixed(1));
+            });
+            perfState.importedCount = totalRecords;
+            perfState.importedSource = file.name;
+            state.lastSync = '已导入 Apple Health';
+            closeModal();
+            render();
+            showToast(`已解析 ${totalRecords} 条 Apple Health 记录`);
+          }
+        } catch (err) {
+          showToast('文件解析失败，请检查 XML/JSON 格式');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ---------- Helpers ----------
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    function calcDayScore(dayObj) {
+      const sRatio = Math.min(1, dayObj.steps / Math.max(1, state.targets.steps));
+      const slRatio = Math.min(1, dayObj.sleepMin / Math.max(1, state.targets.sleepMin));
+      const cRatio = Math.min(1, dayObj.calories / Math.max(1, state.targets.calories));
+      const mRatio = Math.min(1, dayObj.mindfulMin / Math.max(1, state.targets.mindfulMin));
+      const hRatio = dayObj.handwashDone ? 1 : 0;
+      const weighted = sRatio * 0.30 + slRatio * 0.25 + cRatio * 0.25 + mRatio * 0.10 + hRatio * 0.10;
+      return Math.round(weighted * 100);
+    }
+
+    function getStatusMessage(score) {
+      if (score === 0) return '加油！你的状态处于不怎么动。继续努力，保持运动，再接再厉。';
+      if (score < 40) return '不错的起步！再多走几步或完成一次正念，能量条就会亮起来。';
+      if (score < 80) return '状态渐入佳境！已经完成过半目标，继续保持今日节奏。';
+      if (score < 100) return '太接近了！只差一点就能点亮 100% Perfect Day。';
+      return '太棒了！你达成了 100% Perfect Day，身体状态处于巅峰！';
+    }
+
+    function getMoodEmoji(score) {
+      if (score === 0) return '😊';
+      if (score < 50) return '🙂';
+      if (score < 90) return '😄';
+      return '🤩';
+    }
+
+    function formatMinutes(min) {
+      if (!min) return '---';
+      const h = Math.floor(min / 60);
+      const m = min % 60;
+      return `${h}h ${m}m`;
+    }
+
+    function getHrvStatus(hrv) {
+      if (!hrv) return { label: '等待测量', badge: 'bg-white/10 text-white/60' };
+      if (hrv >= 65) return { label: '恢复充沛', badge: 'bg-emerald-500/20 text-emerald-300' };
+      if (hrv >= 45) return { label: '状态平衡', badge: 'bg-amber-500/20 text-amber-300' };
+      return { label: '注意休息', badge: 'bg-rose-500/20 text-rose-300' };
+    }
+
+    function getTempStatus(temp) {
+      if (temp === null || temp === undefined) return { label: '等待读取', badge: 'bg-white/10 text-white/60', text: 'text-white/60', ok: false };
+      if (temp >= 35.0 && temp <= 37.2) return { label: '正常', badge: 'bg-emerald-500/20 text-emerald-300', text: 'text-emerald-400', ok: true };
+      if (temp < 35.0) return { label: '偏低', badge: 'bg-sky-500/20 text-sky-300', text: 'text-sky-300', ok: false };
+      return { label: '偏高注意', badge: 'bg-rose-500/20 text-rose-300', text: 'text-rose-400', ok: false };
+    }
+
+    function getApneaStatus(events) {
+      if (events <= 2) return { label: '未见呼吸暂停迹象', badge: 'bg-emerald-500/20 text-emerald-300' };
+      if (events <= 5) return { label: '轻度呼吸波动', badge: 'bg-amber-500/20 text-amber-300' };
+      return { label: '呼吸紊乱偏高', badge: 'bg-rose-500/20 text-rose-300' };
+    }
+
+    function calcBioAge(dayObj) {
+      const score = calcDayScore(dayObj);
+      const hrvBonus = dayObj.hrv ? ((dayObj.hrv - 55) / 40) * 0.4 : 0;
+      const delta = (0.3 - (score / 100) * 1.8 - hrvBonus).toFixed(1);
+      const bio = (27.3 + parseFloat(delta)).toFixed(1);
+      return {
+        bio,
+        deltaLabel: parseFloat(delta) >= 0 ? `比实际大 ${delta} 岁` : `比实际年轻 ${Math.abs(delta).toFixed(1)} 岁`
+      };
+    }
+
+    function sunBadgeSVG(score, active) {
+      const ringColor = score >= 80 ? '#34c759' : score > 0 ? '#f59e0b' : '#52525b';
+      const fillOpacity = score > 0 ? 0.95 : 0.35;
+      return `
+        <svg class="w-8 h-8 ${active ? 'drop-shadow-[0_0_8px_rgba(255,255,255,0.45)]' : ''}" viewBox="0 0 36 36">
+          <g transform="translate(18,18)">
+            ${Array.from({length: 12}).map((_, i) => `<rect x="-1.5" y="-14" width="3" height="5" rx="1.5" fill="${active ? '#e4e4e7' : ringColor}" opacity="${fillOpacity}" transform="rotate(${i*30})"/>`).join('')}
+            <circle r="8.5" fill="${score > 0 ? ringColor : '#27272a'}" stroke="${active ? '#ffffff' : ringColor}" stroke-width="${active ? '1.8' : '1.2'}"/>
+          </g>
+        </svg>
+      `;
+    }
+
+    function dotTimelineHTML() {
+      const dots = Array.from({length: 21}).map(() => `<span class="w-1 h-1 rounded-full bg-white/45"></span>`).join('');
+      return `
+        <div class="mt-3">
+          <div class="flex items-center justify-between px-0.5">${dots}</div>
+          <div class="flex justify-between text-[10px] text-white/75 mt-1 font-medium">
+            <span>0:00</span><span>12:00</span><span>24:00</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function miniSparklineSVG(values, bgClass, strokeColor) {
+      const valid = values.map(v => (v === null || v === undefined ? values.find(x => x !== null) || 0 : v));
+      const min = Math.min(...valid);
+      const max = Math.max(...valid);
+      const span = Math.max(0.2, max - min);
+      const w = 108, h = 28, padX = 8, padY = 6;
+      const pts = valid.map((v, i) => {
+        const x = padX + (i * (w - padX * 2)) / Math.max(1, valid.length - 1);
+        const y = h - padY - ((v - min) / span) * (h - padY * 2);
+        return [x.toFixed(1), y.toFixed(1)];
+      });
+      const poly = pts.map(p => p.join(',')).join(' ');
+      const circles = pts.map((p, idx) => idx === pts.length - 1
+        ? `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${strokeColor}" stroke="#ffffff" stroke-width="1.4"/>`
+        : `<circle cx="${p[0]}" cy="${p[1]}" r="2.6" fill="#2b2633" stroke="#ffffff" stroke-width="1.4"/>`
+      ).join('');
+      return `
+        <div class="${bgClass} rounded-xl px-1.5 py-1 flex items-center justify-center">
+          <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+            <polyline fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="${poly}"/>
+            ${circles}
+          </svg>
+        </div>
+      `;
+    }
+
+    // ---------- Watch Sync ----------
+    function syncWatchS10() {
+      const d = state.days[state.selectedDay];
+      d.bpm = Math.round(61 + Math.random() * 8);
+      d.hrv = Math.round(58 + Math.random() * 18);
+      d.spo2 = Math.round(96 + Math.random() * 3);
+      d.temp = Number((35.3 + Math.random() * 0.6).toFixed(1));
+      d.respRate = Number((13.8 + Math.random() * 1.8).toFixed(1));
+      d.noiseDb = Math.round(45 + Math.random() * 18);
+      d.ecgStatus = `窦性心律 · ${d.bpm} BPM`;
+      state.lastSync = '刚刚已同步';
+      render();
+      showToast('Apple Watch Series 10 传感器数据已同步');
+    }
+
+    // ---------- Modals ----------
+    function closeModal() {
+      const root = document.getElementById('modal-root');
+      root.classList.add('hidden');
+      root.innerHTML = '';
+    }
+
+    function openModal(html) {
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `<div class="w-full max-w-[390px] bg-[#1c1c1e] border border-white/15 rounded-3xl p-5 shadow-2xl animate-pop text-white">${html}</div>`;
+      root.classList.remove('hidden');
+      root.onclick = (e) => { if (e.target === root) closeModal(); };
+    }
+
+    function openLogModal(type) {
+      const d = state.days[state.selectedDay];
+      if (type === 'steps') {
+        openModal(`
+          <div class="flex justify-between items-center mb-3">
+            <h3 class="text-base font-bold">记录今日步数</h3>
+            <button onclick="closeModal()" class="text-white/50 hover:text-white text-lg">✕</button>
+          </div>
+          <p class="text-xs text-white/60 mb-4">目标：${state.targets.steps.toLocaleString()} 步</p>
+          <div class="text-3xl font-extrabold text-emerald-400 mb-3 text-center"><span id="modal-val">${d.steps.toLocaleString()}</span> 步</div>
+          <input id="modal-range" type="range" min="0" max="15000" step="250" value="${d.steps}" class="w-full mb-4" />
+          <div class="grid grid-cols-3 gap-2 mb-5">
+            <button onclick="setRangeVal(3000)" class="py-1.5 rounded-xl bg-white/10 text-xs font-medium">3,000</button>
+            <button onclick="setRangeVal(6500)" class="py-1.5 rounded-xl bg-white/10 text-xs font-medium">6,500</button>
+            <button onclick="setRangeVal(${state.targets.steps})" class="py-1.5 rounded-xl bg-emerald-500/25 text-emerald-300 text-xs font-medium">一键达标</button>
+          </div>
+          <button onclick="saveMetric('steps')" class="w-full py-3 rounded-2xl bg-emerald-500 text-black font-bold text-sm">保存步数</button>
+        `);
+        document.getElementById('modal-range').oninput = (e) => {
+          document.getElementById('modal-val').textContent = Number(e.target.value).toLocaleString();
+        };
+      } else if (type === 'sleep') {
+        openModal(`
+          <div class="flex justify-between items-center mb-3">
+            <h3 class="text-base font-bold">睡眠时长与呼吸监测</h3>
+            <button onclick="closeModal()" class="text-white/50 hover:text-white text-lg">✕</button>
+          </div>
+          <p class="text-xs text-white/60 mb-4">目标：${formatMinutes(state.targets.sleepMin)} · Series 10 自动追踪睡眠阶段</p>
+          <div class="text-3xl font-extrabold text-purple-400 mb-3 text-center"><span id="modal-val">${formatMinutes(d.sleepMin)}</span></div>
+          <input id="modal-range" type="range" min="0" max="600" step="15" value="${d.sleepMin}" class="w-full mb-4" />
+          <div class="grid grid-cols-3 gap-2 mb-5">
+            <button onclick="setRangeVal(360, true)" class="py-1.5 rounded-xl bg-white/10 text-xs font-medium">6h 0m</button>
+            <button onclick="setRangeVal(450, true)" class="py-1.5 rounded-xl bg-purple-500/25 text-purple-300 text-xs font-medium">7h 30m</button>
+            <button onclick="setRangeVal(510, true)" class="py-1.5 rounded-xl bg-white/10 text-xs font-medium">8h 30m</button>
+          </div>
+          <button onclick="saveMetric('sleep')" class="w-full py-3 rounded-2xl bg-purple-500 text-white font-bold text-sm">保存睡眠</button>
+        `);
+        document.getElementById('modal-range').oninput = (e) => {
+          document.getElementById('modal-val').textContent = formatMinutes(Number(e.target.value));
+        };
+      } else if (type === 'calories') {
+        openModal(`
+          <div class="flex justify-between items-center mb-3">
+            <h3 class="text-base font-bold">记录活动能量燃烧</h3>
+            <button onclick="closeModal()" class="text-white/50 hover:text-white text-lg">✕</button>
+          </div>
+          <p class="text-xs text-white/60 mb-4">目标：${state.targets.calories} 千卡</p>
+          <div class="text-3xl font-extrabold text-rose-400 mb-3 text-center"><span id="modal-val">${d.calories}</span> 千卡</div>
+          <input id="modal-range" type="range" min="0" max="800" step="20" value="${d.calories}" class="w-full mb-4" />
+          <div class="grid grid-cols-3 gap-2 mb-5">
+            <button onclick="setRangeVal(180)" class="py-1.5 rounded-xl bg-white/10 text-xs font-medium">180 千卡</button>
+            <button onclick="setRangeVal(300)" class="py-1.5 rounded-xl bg-white/10 text-xs font-medium">300 千卡</button>
+            <button onclick="setRangeVal(${state.targets.calories})" class="py-1.5 rounded-xl bg-rose-500/25 text-rose-300 text-xs font-medium">一键达标</button>
+          </div>
+          <button onclick="saveMetric('calories')" class="w-full py-3 rounded-2xl bg-rose-500 text-white font-bold text-sm">保存热量</button>
+        `);
+        document.getElementById('modal-range').oninput = (e) => {
+          document.getElementById('modal-val').textContent = e.target.value;
+        };
+      } else if (type === 'bpm') {
+        const curBpm = d.bpm || 64;
+        const curHrv = d.hrv || 64;
+        openModal(`
+          <div class="flex justify-between items-center mb-3">
+            <h3 class="text-base font-bold">心率与 HRV 同步</h3>
+            <button onclick="closeModal()" class="text-white/50 hover:text-white text-lg">✕</button>
+          </div>
+          <p class="text-xs text-white/65 mb-3">来自 Apple Watch Series 10 光学心率传感器：</p>
+          <div class="grid grid-cols-3 gap-2 mb-4">
+            <button onclick="setBpmHrv(62, 72)" class="py-2.5 rounded-2xl bg-emerald-500/20 text-emerald-300 font-bold text-xs">62 BPM · 72ms<div class="text-[10px] font-normal text-white/60">恢复极佳</div></button>
+            <button onclick="setBpmHrv(70, 55)" class="py-2.5 rounded-2xl bg-amber-500/20 text-amber-300 font-bold text-xs">70 BPM · 55ms<div class="text-[10px] font-normal text-white/60">状态平衡</div></button>
+            <button onclick="setBpmHrv(84, 36)" class="py-2.5 rounded-2xl bg-rose-500/20 text-rose-300 font-bold text-xs">84 BPM · 36ms<div class="text-[10px] font-normal text-white/60">压力偏高</div></button>
+          </div>
+          <div class="bg-white/5 rounded-2xl p-3 mb-4 space-y-3 text-xs">
+            <div>
+              <div class="flex justify-between mb-1"><span class="text-white/70">静息心率</span><span id="bpm-val" class="font-bold text-rose-400">${curBpm} BPM</span></div>
+              <input id="bpm-range" type="range" min="45" max="110" step="1" value="${curBpm}" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between mb-1"><span class="text-white/70">HRV（心率变异性）</span><span id="hrv-val" class="font-bold text-cyan-300">${curHrv} ms</span></div>
+              <input id="hrv-range" type="range" min="20" max="120" step="1" value="${curHrv}" class="w-full" />
+            </div>
+          </div>
+          <button onclick="saveBpmHrv()" class="w-full py-3 rounded-2xl bg-rose-500 text-white font-bold text-sm">保存心率与 HRV</button>
+        `);
+        document.getElementById('bpm-range').oninput = (e) => {
+          document.getElementById('bpm-val').textContent = `${e.target.value} BPM`;
+        };
+        document.getElementById('hrv-range').oninput = (e) => {
+          document.getElementById('hrv-val').textContent = `${e.target.value} ms`;
+        };
+      }
+    }
+
+    function openEcgModal() {
+      const d = state.days[state.selectedDay];
+      openModal(`
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-base font-bold">Apple Watch Series 10 心电图</h3>
+          <button onclick="closeModal()" class="text-white/50 hover:text-white text-lg">✕</button>
+        </div>
+        <div class="bg-black/60 border border-rose-500/25 rounded-2xl p-4 mb-4">
+          <div class="flex items-center justify-between text-xs mb-2">
+            <span class="text-rose-400 font-bold">单导联心电图 · I 导联</span>
+            <span class="text-white/55">${d.bpm || 64} BPM</span>
+          </div>
+          <svg viewBox="0 0 300 70" class="w-full h-16">
+            <path class="ecg-line" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              d="M0,40 L28,40 L34,36 L40,40 L48,40 L52,44 L58,10 L64,58 L70,40 L84,40 L92,33 L100,40 L132,40 L138,36 L144,40 L152,40 L156,44 L162,10 L168,58 L174,40 L188,40 L196,33 L204,40 L236,40 L242,36 L248,40 L256,40 L260,44 L266,10 L272,58 L278,40 L300,40"/>
+          </svg>
+          <div class="text-xs text-emerald-400 font-semibold mt-2">✓ ${d.ecgStatus}（未发现房颤迹象）</div>
+        </div>
+        <button onclick="runEcgTest()" class="w-full py-3 rounded-2xl bg-rose-500 text-white font-bold text-sm">重新记录 30 秒心电图</button>
+      `);
+    }
+
+    function runEcgTest() {
+      const d = state.days[state.selectedDay];
+      const bpm = Math.round(60 + Math.random() * 10);
+      d.bpm = bpm;
+      d.ecgStatus = `窦性心律 · ${bpm} BPM`;
+      closeModal();
+      render();
+      showToast(`心电图记录完成：窦性心律 ${bpm} BPM`);
+    }
+
+    function openDepthModal() {
+      const d = state.days[state.selectedDay];
+      const curDepth = d.waterDepth || 1.5;
+      const curWaterTemp = d.waterTemp || 26.5;
+      openModal(`
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-base font-bold">水深与水温传感器</h3>
+          <button onclick="closeModal()" class="text-white/50 hover:text-white text-lg">✕</button>
+        </div>
+        <p class="text-xs text-white/60 mb-3">Series 10 支持最深 6 米游泳/浮潜水深与水温感应：</p>
+        <div class="bg-white/5 rounded-2xl p-3 mb-4 space-y-3 text-xs">
+          <div>
+            <div class="flex justify-between mb-1"><span class="text-white/70">最大水深</span><span id="depth-val" class="font-bold text-sky-300">${curDepth.toFixed(1)} m</span></div>
+            <input id="depth-range" type="range" min="0" max="6" step="0.2" value="${curDepth}" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-1"><span class="text-white/70">水温</span><span id="wtemp-val" class="font-bold text-cyan-300">${curWaterTemp.toFixed(1)} °C</span></div>
+            <input id="wtemp-range" type="range" min="15" max="35" step="0.5" value="${curWaterTemp}" class="w-full" />
+          </div>
+        </div>
+        <button onclick="saveDepth()" class="w-full py-3 rounded-2xl bg-sky-500 text-white font-bold text-sm">保存水下记录</button>
+      `);
+      document.getElementById('depth-range').oninput = (e) => {
+        document.getElementById('depth-val').textContent = `${Number(e.target.value).toFixed(1)} m`;
+      };
+      document.getElementById('wtemp-range').oninput = (e) => {
+        document.getElementById('wtemp-val').textContent = `${Number(e.target.value).toFixed(1)} °C`;
+      };
+    }
+
+    function saveDepth() {
+      const d = state.days[state.selectedDay];
+      d.waterDepth = Number(document.getElementById('depth-range').value);
+      d.waterTemp = Number(document.getElementById('wtemp-range').value);
+      closeModal();
+      render();
+      showToast(`已保存水下数据：${d.waterDepth.toFixed(1)}m · ${d.waterTemp.toFixed(1)}°C`);
+    }
+
+    function openTempModal() {
+      const d = state.days[state.selectedDay];
+      const curTemp = d.temp !== null && d.temp !== undefined ? d.temp : 35.5;
+      openModal(`
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-base font-bold">夜间手腕温度</h3>
+          <button onclick="closeModal()" class="text-white/50 hover:text-white text-lg">✕</button>
+        </div>
+        <p class="text-xs text-white/65 mb-3">Apple Watch Series 10 睡眠期间自动采样手腕温度：</p>
+        <div class="text-3xl font-extrabold text-indigo-300 mb-3 text-center"><span id="temp-val">${curTemp.toFixed(1)}</span> °C</div>
+        <input id="temp-range" type="range" min="34.0" max="38.5" step="0.1" value="${curTemp}" class="w-full mb-4" />
+        <button onclick="saveTemp()" class="w-full py-3 rounded-2xl bg-indigo-500 text-white font-bold text-sm">更新手腕温度</button>
+      `);
+      document.getElementById('temp-range').oninput = (e) => {
+        document.getElementById('temp-val').textContent = Number(e.target.value).toFixed(1);
+      };
+    }
+
+    function saveTemp() {
+      const val = Number(document.getElementById('temp-range').value);
+      state.days[state.selectedDay].temp = val;
+      closeModal();
+      render();
+      showToast(`已更新手腕温度 ${val.toFixed(1)}°C`);
+    }
+
+    function openSpo2Modal() {
+      const d = state.days[state.selectedDay];
+      const cur = d.spo2 || 96;
+      openModal(`
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-base font-bold">血氧饱和度</h3>
+          <button onclick="closeModal()" class="text-white/50 hover:text-white text-lg">✕</button>
+        </div>
+        <div class="text-3xl font-extrabold text-fuchsia-300 mb-3 text-center"><span id="spo2-val">${cur}</span> %</div>
+        <input id="spo2-range" type="range" min="88" max="100" step="1" value="${cur}" class="w-full mb-4" />
+        <button onclick="saveSpo2()" class="w-full py-3 rounded-2xl bg-fuchsia-500 text-white font-bold text-sm">保存血氧</button>
+      `);
+      document.getElementById('spo2-range').oninput = (e) => {
+        document.getElementById('spo2-val').textContent = e.target.value;
+      };
+    }
+
+    function saveSpo2() {
+      const val = Number(document.getElementById('spo2-range').value);
+      state.days[state.selectedDay].spo2 = val;
+      closeModal();
+      render();
+      showToast(`已更新血氧 ${val}%`);
+    }
+
+    function openWeightModal() {
+      const d = state.days[state.selectedDay];
+      const cur = d.weight || 63.0;
+      openModal(`
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-base font-bold">记录体重</h3>
+          <button onclick="closeModal()" class="text-white/50 hover:text-white text-lg">✕</button>
+        </div>
+        <div class="text-3xl font-extrabold text-amber-300 mb-3 text-center"><span id="weight-val">${cur.toFixed(1)}</span> kg</div>
+        <input id="weight-range" type="range" min="40" max="120" step="0.1" value="${cur}" class="w-full mb-4" />
+        <button onclick="saveWeight()" class="w-full py-3 rounded-2xl bg-amber-400 text-black font-bold text-sm">保存体重</button>
+      `);
+      document.getElementById('weight-range').oninput = (e) => {
+        document.getElementById('weight-val').textContent = Number(e.target.value).toFixed(1);
+      };
+    }
+
+    function saveWeight() {
+      const val = Number(document.getElementById('weight-range').value);
+      state.days[state.selectedDay].weight = val;
+      closeModal();
+      render();
+      showToast(`已记录体重 ${val.toFixed(1)} kg`);
+    }
+
+    function setRangeVal(val, isTime = false) {
+      const r = document.getElementById('modal-range');
+      if (!r) return;
+      r.value = val;
+      document.getElementById('modal-val').textContent = isTime ? formatMinutes(val) : Number(val).toLocaleString();
+    }
+
+    function saveMetric(type) {
+      const val = Number(document.getElementById('modal-range').value);
+      const d = state.days[state.selectedDay];
+      if (type === 'steps') {
+        d.steps = val;
+        d.ringStand = Math.min(12, Math.round((val / state.targets.steps) * 12));
+      } else if (type === 'sleep') {
+        d.sleepMin = val;
+      } else if (type === 'calories') {
+        d.calories = val;
+        d.ringMove = val;
+        d.ringEx = Math.round(val / 11);
+      }
+      closeModal();
+      render();
+      showToast('已更新今日健康数据');
+    }
+
+    function setBpmHrv(bpm, hrv) {
+      const d = state.days[state.selectedDay];
+      d.bpm = bpm;
+      d.hrv = hrv;
+      d.ecgStatus = `窦性心律 · ${bpm} BPM`;
+      closeModal();
+      render();
+      showToast(`已同步 ${bpm} BPM · HRV ${hrv} ms`);
+    }
+
+    function saveBpmHrv() {
+      const bpm = Number(document.getElementById('bpm-range').value);
+      const hrv = Number(document.getElementById('hrv-range').value);
+      setBpmHrv(bpm, hrv);
+    }
+
+    function toggleMindful() {
+      const d = state.days[state.selectedDay];
+      d.mindfulMin = d.mindfulMin >= state.targets.mindfulMin ? 0 : state.targets.mindfulMin;
+      render();
+      showToast(d.mindfulMin > 0 ? '正念 1 分钟已打卡' : '已取消正念打卡');
+    }
+
+    function toggleHandwash() {
+      const d = state.days[state.selectedDay];
+      d.handwashDone = !d.handwashDone;
+      render();
+      showToast(d.handwashDone ? 'Apple Watch 20 秒洗手打卡完成' : '已取消洗手打卡');
+    }
+
+    function openTargetsModal() {
+      openModal(`
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-base font-bold">编辑每日目标</h3>
+          <button onclick="closeModal()" class="text-white/50 hover:text-white text-lg">✕</button>
+        </div>
+        <div class="space-y-3 text-xs mb-4">
+          <div>
+            <label class="text-white/70 block mb-1">每日步数目标</label>
+            <input id="t-steps" type="number" value="${state.targets.steps}" class="w-full bg-white/10 rounded-xl px-3 py-2 text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-white/70 block mb-1">每日睡眠目标（分钟）</label>
+            <input id="t-sleep" type="number" value="${state.targets.sleepMin}" class="w-full bg-white/10 rounded-xl px-3 py-2 text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-white/70 block mb-1">每日活动热量（千卡）</label>
+            <input id="t-cal" type="number" value="${state.targets.calories}" class="w-full bg-white/10 rounded-xl px-3 py-2 text-white outline-none" />
+          </div>
+        </div>
+        <button onclick="saveTargets()" class="w-full py-3 rounded-2xl bg-blue-500 text-white font-bold text-sm">保存目标设置</button>
+      `);
+    }
+
+    function saveTargets() {
+      state.targets.steps = Math.max(1000, Number(document.getElementById('t-steps').value) || 9500);
+      state.targets.sleepMin = Math.max(60, Number(document.getElementById('t-sleep').value) || 450);
+      state.targets.calories = Math.max(50, Number(document.getElementById('t-cal').value) || 400);
+      closeModal();
+      render();
+      showToast('每日目标已更新');
+    }
+
+    function openInfoModal() {
+      const d = state.days[state.selectedDay];
+      const score = calcDayScore(d);
+      openModal(`
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-base font-bold">Perfect Day 评分构成</h3>
+          <button onclick="closeModal()" class="text-white/50 hover:text-white text-lg">✕</button>
+        </div>
+        <p class="text-xs text-white/65 mb-3">当前综合达成率：<span class="text-white font-bold">${score}%</span></p>
+        <div class="space-y-2 text-xs bg-white/5 rounded-2xl p-3 mb-4">
+          <div class="flex justify-between"><span>走路步数（权重 30%）</span><span>${d.steps.toLocaleString()} / ${state.targets.steps.toLocaleString()}</span></div>
+          <div class="flex justify-between"><span>睡眠时长（权重 25%）</span><span>${formatMinutes(d.sleepMin)} / ${formatMinutes(state.targets.sleepMin)}</span></div>
+          <div class="flex justify-between"><span>活动燃烧（权重 25%）</span><span>${d.calories} / ${state.targets.calories} 千卡</span></div>
+          <div class="flex justify-between"><span>正念呼吸（权重 10%）</span><span>${d.mindfulMin} / ${state.targets.mindfulMin} 分钟</span></div>
+          <div class="flex justify-between"><span>洗手打卡（权重 10%）</span><span>${d.handwashDone ? '已完成' : '未完成'}</span></div>
+        </div>
+        <button onclick="quickFillToday()" class="w-full py-2.5 rounded-2xl bg-emerald-500 text-black font-bold text-xs">一键模拟今日 100% 达标</button>
+      `);
+    }
+
+    function quickFillToday() {
+      const d = state.days[state.selectedDay];
+      d.steps = state.targets.steps;
+      d.sleepMin = state.targets.sleepMin;
+      d.calories = state.targets.calories;
+      d.mindfulMin = state.targets.mindfulMin;
+      d.handwashDone = true;
+      d.bpm = 64;
+      d.hrv = 68;
+      d.temp = 35.5;
+      d.spo2 = 98;
+      d.ringMove = state.targets.calories;
+      d.ringEx = 35;
+      d.ringStand = 12;
+      closeModal();
+      render();
+      showToast('已点亮 100% Perfect Day！');
+    }
+
+    function openShareModal() {
+      const d = state.days[state.selectedDay];
+      const score = calcDayScore(d);
+      openModal(`
+        <div class="text-center">
+          <div class="bg-gradient-to-br from-zinc-900 to-zinc-800 border border-white/15 rounded-2xl p-5 mb-4">
+            <div class="text-xs text-white/50 mb-1">12 月 ${state.selectedDay} 日 · ${state.watchModel}</div>
+            <div class="text-4xl font-black my-2">${score}%</div>
+            <div class="text-xs text-amber-300 font-semibold mb-3">Perfect Day</div>
+            <div class="grid grid-cols-3 gap-2 text-[11px] text-white/80 bg-black/40 rounded-xl p-2.5">
+              <div><div class="text-white/45">步数</div>${d.steps.toLocaleString()}</div>
+              <div><div class="text-white/45">HRV</div>${d.hrv || '--'} ms</div>
+              <div><div class="text-white/45">血氧</div>${d.spo2 || '--'}%</div>
+            </div>
+          </div>
+          <button onclick="closeModal(); showToast('已生成今日健康分享卡');" class="w-full py-3 rounded-2xl bg-white text-black font-bold text-sm">保存分享卡片</button>
+        </div>
+      `);
+    }
+
+    // ---------- Tab Renderers ----------
+    function renderToday() {
+      const d = state.days[state.selectedDay];
+      const score = calcDayScore(d);
+      const bio = calcBioAge(d);
+      const hrvInfo = getHrvStatus(d.hrv);
+      const apneaInfo = getApneaStatus(d.apneaEvents);
+
+      const stepPct = Math.min(100, Math.round((d.steps / Math.max(1, state.targets.steps)) * 100));
+      const calPct = Math.min(100, Math.round((d.calories / Math.max(1, state.targets.calories)) * 100));
+      const sleepPct = Math.min(100, Math.round((d.sleepMin / Math.max(1, state.targets.sleepMin)) * 100));
+
+      const orbPalette = score >= 80
+        ? { c1: '#34d399', c2: '#06b6d4', glow: 'rgba(52, 211, 153, 0.35)', tag: '能量充沛' }
+        : score >= 40
+        ? { c1: '#38bdf8', c2: '#a855f7', glow: 'rgba(56, 189, 248, 0.32)', tag: '稳步蓄能' }
+        : { c1: '#818cf8', c2: '#ec4899', glow: 'rgba(129, 140, 248, 0.28)', tag: '待激活' };
+
+      const ringR = 46;
+      const ringC = 2 * Math.PI * ringR;
+      const ringDash = (ringC * (score / 100)).toFixed(1);
+
+      return `
+        <!-- Original Header -->
+        <div class="flex items-center justify-between pt-1 pb-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold tracking-widest uppercase text-emerald-400">GROW · 息屿</span>
+              <button onclick="openDiagnosticsModal()" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/[0.07] border border-white/10 text-[10px] text-white/80 font-medium hover:bg-white/15">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>Watch S10 · 诊断</span>
+              </button>
+            </div>
+            <h1 class="text-[26px] font-black tracking-tight mt-0.5">12月${state.selectedDay}日 · 今日节律</h1>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="openShareModal()" title="分享日报" class="w-9 h-9 rounded-full bg-[#1c1c1e] border border-white/10 flex items-center justify-center text-white/80 hover:text-white">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            </button>
+            <button onclick="openTargetsModal()" title="目标设置" class="w-9 h-9 rounded-full bg-[#1c1c1e] border border-white/10 flex items-center justify-center text-white/80 hover:text-white">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Minimal Capsule Date Strip -->
+        <div class="grid grid-cols-7 gap-1.5 mb-4">
+          ${[6,7,8,9,10,11,12].map(day => {
+            const active = state.selectedDay === day;
+            const s = calcDayScore(state.days[day]);
+            const dotColor = s >= 80 ? 'bg-emerald-400' : s > 0 ? 'bg-amber-400' : 'bg-white/20';
+            return `
+              <button onclick="selectDay(${day})" class="py-2 rounded-2xl flex flex-col items-center gap-1.5 transition border ${active ? 'bg-white text-black border-white shadow-md' : 'bg-[#16161a] text-white/65 border-white/[0.06] hover:bg-white/10'}">
+                <span class="text-[11px] font-bold">${day}日</span>
+                <span class="w-1.5 h-1.5 rounded-full ${active ? 'bg-black' : dotColor}"></span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <!-- Signature Bio-Orb Vitality Cockpit -->
+        <div class="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#191b26] via-[#13141c] to-[#0f1015] border border-white/10 p-4 mb-4">
+          <div class="flex items-center justify-between gap-3">
+            <!-- Left: Animated Bio-Orb -->
+            <div onclick="openInfoModal()" class="relative w-28 h-28 shrink-0 flex items-center justify-center cursor-pointer">
+              <div class="orb-breathe absolute inset-2 rounded-full blur-xl" style="background: radial-gradient(circle, ${orbPalette.c1}, ${orbPalette.c2}); opacity: 0.45;"></div>
+              <svg class="w-28 h-28 -rotate-90" viewBox="0 0 112 112">
+                <defs>
+                  <linearGradient id="orbGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="${orbPalette.c1}"/>
+                    <stop offset="100%" stop-color="${orbPalette.c2}"/>
+                  </linearGradient>
+                </defs>
+                <circle cx="56" cy="56" r="${ringR}" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.08)" stroke-width="7"/>
+                <circle cx="56" cy="56" r="${ringR}" fill="none" stroke="url(#orbGrad)" stroke-width="7" stroke-linecap="round"
+                  stroke-dasharray="${Math.max(8, ringDash)} ${ringC}" style="transition: stroke-dasharray 0.5s ease;"/>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span class="text-2xl font-black tracking-tight">${score}<span class="text-xs font-bold">%</span></span>
+                <span class="text-[10px] text-white/60 font-medium">生命能量</span>
+              </div>
+            </div>
+
+            <!-- Right: Status & Series 10 Live Pills -->
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-white/90 font-bold">${orbPalette.tag}</span>
+                <button onclick="openInfoModal()" class="text-[11px] text-white/50 hover:text-white">详情 ›</button>
+              </div>
+              <p class="text-xs text-white/80 leading-relaxed line-clamp-2 mb-2.5">${getStatusMessage(score)}</p>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="openLogModal('bpm')" class="px-2 py-1 rounded-xl bg-white/[0.06] border border-white/[0.08] text-[10px] font-semibold text-rose-300">♥ ${d.bpm || '--'} BPM</button>
+                <button onclick="openLogModal('bpm')" class="px-2 py-1 rounded-xl bg-white/[0.06] border border-white/[0.08] text-[10px] font-semibold text-cyan-300">⚡ ${d.hrv || '--'} ms</button>
+                <button onclick="openTempModal()" class="px-2 py-1 rounded-xl bg-white/[0.06] border border-white/[0.08] text-[10px] font-semibold text-indigo-300">🌡️ ${d.temp ? d.temp.toFixed(1) : '--'}°C</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Body Age & Vitals Quick Strip -->
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <div onclick="switchTab('body')" class="bento-card bg-[#18181d] border border-white/[0.08] p-3.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white/65">青春律动 · 身体年龄</span>
+              <span class="text-xs text-white/40">›</span>
+            </div>
+            <div class="flex items-baseline gap-2 my-1.5">
+              <span class="text-3xl font-black gradient-age">${bio.bio}</span>
+              <span class="text-[11px] font-semibold text-amber-300">${bio.deltaLabel}</span>
+            </div>
+            <div class="relative h-1.5 rounded-full bg-gradient-to-r from-purple-500 via-emerald-400 to-amber-400">
+              <span class="absolute top-1/2 -translate-y-1/2 left-[20%] w-1 h-2.5 bg-white rounded-full"></span>
+            </div>
+          </div>
+
+          <div onclick="switchTab('body')" class="bento-card bg-[#18181d] border border-white/[0.08] p-3.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white/65">S10 夜间恢复</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold ${hrvInfo.badge}">${hrvInfo.label}</span>
+            </div>
+            <div class="my-1.5">
+              <div class="text-sm font-extrabold text-white">${apneaInfo.label}</div>
+              <div class="text-[11px] text-white/55 mt-0.5">血氧 ${d.spo2}% · 呼吸 ${d.respRate} 次/分</div>
+            </div>
+            <div class="text-[10px] text-emerald-400 font-semibold">查看 Vitals 完整报告 ›</div>
+          </div>
+        </div>
+
+        <!-- Daily Rhythm & Goals (Sleek Glass Tracks) -->
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-base font-extrabold tracking-tight">每日行动清单</h2>
+          <button onclick="openTargetsModal()" class="text-xs text-white/55 font-medium">调整目标 ›</button>
+        </div>
+
+        <!-- Steps & Calories Sleek Track Cards -->
+        <div class="space-y-2.5 mb-3">
+          <div onclick="openLogModal('steps')" class="bento-card bg-[#161a18] border border-emerald-500/20 p-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-sm">👣</span>
+                <div>
+                  <div class="text-xs font-bold text-white/90">步行活动</div>
+                  <div class="text-[11px] text-white/50">目标 ${state.targets.steps.toLocaleString()} 步</div>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-lg font-black text-emerald-400">${d.steps.toLocaleString()}</div>
+                <div class="text-[10px] text-white/50">${stepPct}%</div>
+              </div>
+            </div>
+            <div class="h-2 rounded-full bg-white/10 overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-emerald-400 to-teal-300 rounded-full transition-all duration-300" style="width:${stepPct}%"></div>
+            </div>
+          </div>
+
+          <div onclick="openLogModal('calories')" class="bento-card bg-[#1c1618] border border-rose-500/20 p-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-300 flex items-center justify-center text-sm">🔥</span>
+                <div>
+                  <div class="text-xs font-bold text-white/90">活动能量燃烧</div>
+                  <div class="text-[11px] text-white/50">目标 ${state.targets.calories} 千卡</div>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-lg font-black text-rose-400">${d.calories} <span class="text-[11px] font-semibold text-white/60">千卡</span></div>
+                <div class="text-[10px] text-white/50">${calPct}%</div>
+              </div>
+            </div>
+            <div class="h-2 rounded-full bg-white/10 overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-rose-500 to-orange-400 rounded-full transition-all duration-300" style="width:${calPct}%"></div>
+            </div>
+          </div>
+
+          <!-- Nightly Sleep Card -->
+          <div onclick="openLogModal('sleep')" class="bento-card bg-[#191622] border border-purple-500/20 p-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-xl bg-purple-500/20 text-purple-300 flex items-center justify-center text-sm">🌙</span>
+                <div>
+                  <div class="text-xs font-bold text-white/90">睡眠与深睡修复</div>
+                  <div class="text-[11px] text-white/50">目标 ${formatMinutes(state.targets.sleepMin)}</div>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-lg font-black text-purple-300">${formatMinutes(d.sleepMin)}</div>
+                <div class="text-[10px] text-white/50">${sleepPct}%</div>
+              </div>
+            </div>
+            <div class="flex h-2 rounded-full overflow-hidden gap-0.5 bg-white/10">
+              <div class="bg-indigo-500" style="width:${Math.round(sleepPct*0.22)}%"></div>
+              <div class="bg-purple-400" style="width:${Math.round(sleepPct*0.54)}%"></div>
+              <div class="bg-fuchsia-300" style="width:${Math.round(sleepPct*0.24)}%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Activity Rings + Micro Habits Row -->
+        <div class="grid grid-cols-3 gap-2.5 mb-4">
+          <div onclick="openLogModal('calories')" class="bento-card bg-[#18181d] border border-white/[0.08] p-3 flex flex-col items-center justify-center text-center">
+            <svg class="w-10 h-10 mb-1.5" viewBox="0 0 40 40">
+              <circle cx="20" cy="20" r="16" fill="none" stroke="#ef4444" stroke-opacity="0.25" stroke-width="3.2"/>
+              <circle cx="20" cy="20" r="16" fill="none" stroke="#ef4444" stroke-width="3.2" stroke-linecap="round"
+                stroke-dasharray="${Math.min(100, (d.ringMove / state.targets.calories)*100)} 200" transform="rotate(-90 20 20)"/>
+              <circle cx="20" cy="20" r="11.5" fill="none" stroke="#84cc16" stroke-opacity="0.25" stroke-width="3.2"/>
+              <circle cx="20" cy="20" r="11.5" fill="none" stroke="#84cc16" stroke-width="3.2" stroke-linecap="round"
+                stroke-dasharray="${Math.min(72, (d.ringEx / 30)*72)} 200" transform="rotate(-90 20 20)"/>
+              <circle cx="20" cy="20" r="7" fill="none" stroke="#06b6d4" stroke-opacity="0.25" stroke-width="3.2"/>
+              <circle cx="20" cy="20" r="7" fill="none" stroke="#06b6d4" stroke-width="3.2" stroke-linecap="round"
+                stroke-dasharray="${Math.min(44, (d.ringStand / 12)*44)} 200" transform="rotate(-90 20 20)"/>
+            </svg>
+            <div class="text-[11px] font-bold">三环进度</div>
+            <div class="text-[10px] text-white/50">${d.ringEx}/30分</div>
+          </div>
+
+          <div onclick="toggleMindful()" class="bento-card border p-3 flex flex-col items-center justify-center text-center ${d.mindfulMin > 0 ? 'bg-teal-950/60 border-teal-400/40' : 'bg-[#18181d] border-white/[0.08]'}">
+            <span class="text-xl mb-1.5">🧘</span>
+            <div class="text-[11px] font-bold">正念呼吸</div>
+            <div class="text-[10px] ${d.mindfulMin > 0 ? 'text-emerald-300 font-semibold' : 'text-white/50'}">${d.mindfulMin > 0 ? '已完成 ✓' : '点击打卡'}</div>
+          </div>
+
+          <div onclick="toggleHandwash()" class="bento-card border p-3 flex flex-col items-center justify-center text-center ${d.handwashDone ? 'bg-indigo-950/60 border-indigo-400/40' : 'bg-[#18181d] border-white/[0.08]'}">
+            <span class="text-xl mb-1.5">🫧</span>
+            <div class="text-[11px] font-bold">20秒洗手</div>
+            <div class="text-[10px] ${d.handwashDone ? 'text-sky-300 font-semibold' : 'text-white/50'}">${d.handwashDone ? '已完成 ✓' : '点击打卡'}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBodyTab() {
+      const d = state.days[state.selectedDay];
+      const bio = calcBioAge(d);
+      const hrvInfo = getHrvStatus(d.hrv);
+      const tempInfo = getTempStatus(d.temp);
+      const apneaInfo = getApneaStatus(d.apneaEvents);
+      const daysArr = [6,7,8,9,10,11,12];
+      const spo2Series = daysArr.map(k => state.days[k].spo2);
+      const tempSeries = daysArr.map(k => state.days[k].temp);
+      const hrvSeries = daysArr.map(k => state.days[k].hrv);
+
+      return `
+        <div class="pt-2 pb-4">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h1 class="text-2xl font-extrabold">身体</h1>
+              <p class="text-[11px] text-white/55">${state.watchModel} · 电量 ${state.watchBattery}%</p>
+            </div>
+            <button onclick="syncWatchS10()" class="px-3 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold border border-emerald-500/30">↻ 同步手表</button>
+          </div>
+
+          <!-- Series 10 Vitals 5-Metric Bar -->
+          <div class="bg-gradient-to-br from-[#232329] to-[#1a1a1f] rounded-3xl p-4 border border-white/10 mb-3">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold text-white/80">夜间生命体征（Vitals）</span>
+              <span class="text-[11px] text-emerald-400 font-semibold">✓ 5 项指标均在基线内</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5 text-center">
+              <div class="bg-white/[0.04] rounded-2xl py-2 px-1">
+                <div class="text-[10px] text-white/50">心率</div>
+                <div class="text-xs font-extrabold text-rose-400 mt-0.5">${d.bpm || '--'}</div>
+              </div>
+              <div class="bg-white/[0.04] rounded-2xl py-2 px-1">
+                <div class="text-[10px] text-white/50">呼吸</div>
+                <div class="text-xs font-extrabold text-sky-300 mt-0.5">${d.respRate}</div>
+              </div>
+              <div class="bg-white/[0.04] rounded-2xl py-2 px-1">
+                <div class="text-[10px] text-white/50">腕温</div>
+                <div class="text-xs font-extrabold text-indigo-300 mt-0.5">${d.temp.toFixed(1)}°</div>
+              </div>
+              <div class="bg-white/[0.04] rounded-2xl py-2 px-1">
+                <div class="text-[10px] text-white/50">血氧</div>
+                <div class="text-xs font-extrabold text-fuchsia-300 mt-0.5">${d.spo2}%</div>
+              </div>
+              <div class="bg-white/[0.04] rounded-2xl py-2 px-1">
+                <div class="text-[10px] text-white/50">睡眠</div>
+                <div class="text-xs font-extrabold text-purple-300 mt-0.5">${formatMinutes(d.sleepMin)}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 血氧 Card -->
+          <div onclick="openSpo2Modal()" class="bento-card bg-[#2c2c2e] border border-white/[0.07] p-4 mb-3">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-gradient-to-tr from-rose-500 to-amber-300 flex items-center justify-center text-[11px]">🩸</span>
+                <span class="text-sm font-bold">血氧</span>
+              </div>
+              <span class="text-xs text-white/55">›</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-2xl font-black">${d.spo2 || '--'} <span class="text-xs font-bold text-white/80">%</span></div>
+                <div class="flex items-center gap-1.5 text-xs font-bold text-emerald-400 mt-0.5">
+                  <span class="w-3.5 h-3.5 rounded-full bg-emerald-500 text-black text-[9px] flex items-center justify-center">✓</span>
+                  <span>正常</span>
+                </div>
+                <div class="text-[11px] text-white/65 mt-1.5">↑ 1% 和12月04日比较</div>
+              </div>
+              ${miniSparklineSVG(spo2Series, 'bg-fuchsia-500/25', '#e879f9')}
+            </div>
+          </div>
+
+          <!-- 手腕温度 Card -->
+          <div onclick="openTempModal()" class="bento-card bg-[#2c2c2e] border border-white/[0.07] p-4 mb-3">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-indigo-500/30 text-indigo-300 flex items-center justify-center text-xs">🌡️</span>
+                <span class="text-sm font-bold">手腕温度</span>
+              </div>
+              <span class="text-xs text-white/55">›</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-2xl font-black">${d.temp !== null && d.temp !== undefined ? d.temp.toFixed(1) : '--'} <span class="text-xs font-bold text-white/80">°C</span></div>
+                <div class="flex items-center gap-1.5 text-xs font-bold ${tempInfo.text} mt-0.5">
+                  <span class="w-3.5 h-3.5 rounded-full ${tempInfo.ok ? 'bg-emerald-500 text-black' : 'bg-white/25 text-white'} text-[9px] flex items-center justify-center">✓</span>
+                  <span>${tempInfo.label}</span>
+                </div>
+                <div class="text-[11px] text-white/65 mt-1.5">↓ 0.1 °C 和12月04日比较</div>
+              </div>
+              ${miniSparklineSVG(tempSeries, 'bg-indigo-400/25', '#93c5fd')}
+            </div>
+          </div>
+
+          <!-- Series 10 Sleep Apnea & Sleep Stages Card -->
+          <div onclick="openLogModal('sleep')" class="bento-card bg-[#2c2c2e] border border-white/[0.07] p-4 mb-3">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-purple-500/30 text-purple-300 flex items-center justify-center text-xs">🌬️</span>
+                <span class="text-sm font-bold">睡眠呼吸监测</span>
+              </div>
+              <span class="text-[11px] px-2 py-0.5 rounded-full font-bold ${apneaInfo.badge}">${apneaInfo.label}</span>
+            </div>
+            <div class="flex items-baseline justify-between text-xs text-white/75 mb-2.5">
+              <span>呼吸频率 <strong class="text-white">${d.respRate} 次/分</strong></span>
+              <span>夜间呼吸波动 <strong class="text-white">${d.apneaEvents} 次</strong></span>
+            </div>
+            <div class="flex h-2 rounded-full overflow-hidden gap-0.5">
+              <div class="bg-indigo-500" style="width:22%" title="深度睡眠"></div>
+              <div class="bg-blue-400" style="width:54%" title="核心睡眠"></div>
+              <div class="bg-cyan-300" style="width:24%" title="快速眼动 REM"></div>
+            </div>
+            <div class="flex justify-between text-[10px] text-white/50 mt-1.5">
+              <span>深度 22%</span><span>核心 54%</span><span>REM 24%</span>
+            </div>
+          </div>
+
+          <!-- Series 10 ECG & HRV Row -->
+          <div class="grid grid-cols-2 gap-3 mb-3">
+            <div onclick="openEcgModal()" class="bento-card bg-[#2c2c2e] border border-white/[0.07] p-3.5">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold">心电图 ECG</span>
+                <span class="text-rose-400 text-xs">♥</span>
+              </div>
+              <div class="text-xs font-bold text-emerald-400 mb-1">${d.ecgStatus}</div>
+              <div class="text-[10px] text-white/50">点击查看波形 / 测量 ›</div>
+            </div>
+
+            <div onclick="openLogModal('bpm')" class="bento-card bg-[#2c2c2e] border border-white/[0.07] p-3.5">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold">HRV 恢复</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold ${hrvInfo.badge}">${hrvInfo.label}</span>
+              </div>
+              <div class="text-xl font-black text-cyan-300">${d.hrv || '--'} <span class="text-[11px] text-white/60 font-semibold">ms</span></div>
+              <div class="text-[10px] text-white/50 mt-0.5">静息心率 ${d.bpm || '--'} BPM</div>
+            </div>
+          </div>
+
+          <!-- Series 10 Depth/Water Temp & Noise Row -->
+          <div class="grid grid-cols-2 gap-3 mb-3">
+            <div onclick="openDepthModal()" class="bento-card bg-[#2c2c2e] border border-white/[0.07] p-3.5">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold">水深与水温</span>
+                <span class="text-sky-300 text-xs">🌊</span>
+              </div>
+              <div class="text-lg font-black text-sky-300">${d.waterDepth > 0 ? `${d.waterDepth.toFixed(1)} m` : '未下水'}</div>
+              <div class="text-[10px] text-white/55 mt-0.5">${d.waterTemp ? `水温 ${d.waterTemp.toFixed(1)}°C · 点击记录` : '支持 6m 深度感测 ›'}</div>
+            </div>
+
+            <div class="bg-[#2c2c2e] border border-white/[0.07] rounded-[24px] p-3.5">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold">环境噪音</span>
+                <span class="text-amber-300 text-xs">🎧</span>
+              </div>
+              <div class="text-lg font-black text-amber-300">${d.noiseDb} <span class="text-[11px] text-white/60 font-semibold">dB</span></div>
+              <div class="text-[10px] text-emerald-400 mt-0.5">${d.noiseDb < 70 ? '✓ 听力安全范围' : '环境音量偏高'}</div>
+            </div>
+          </div>
+
+          <!-- 体重 Card -->
+          <div onclick="openWeightModal()" class="bento-card bg-[#2c2c2e] border border-white/[0.07] p-4 mb-3">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-lg bg-amber-400 text-black flex items-center justify-center text-[11px] font-bold">⚖</span>
+                <span class="text-sm font-bold">体重</span>
+              </div>
+              <span class="text-xs text-white/55">›</span>
+            </div>
+            <div class="text-2xl font-black">${d.weight ? `${d.weight.toFixed(1)} <span class="text-xs font-bold text-white/80">kg</span>` : '--'}</div>
+            <div class="flex items-center gap-1.5 text-xs font-semibold text-white/55 mt-1">
+              <span class="w-3.5 h-3.5 rounded-full bg-white/25 text-black text-[9px] flex items-center justify-center font-bold">?</span>
+              <span>${d.weight ? '已记录' : '未知 · 点击录入'}</span>
+            </div>
+          </div>
+
+          <!-- 7-Day Trend Charts -->
+          <div class="bg-[#1c1c1e] rounded-3xl p-4 border border-white/10 mb-3">
+            <div class="flex items-center justify-between mb-2">
+              <div class="text-sm font-bold">手腕温度趋势 (°C)</div>
+              <button onclick="openTempModal()" class="px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-bold">调整</button>
+            </div>
+            <div class="relative h-36"><canvas id="tempChart"></canvas></div>
+          </div>
+
+          <div class="bg-[#1c1c1e] rounded-3xl p-4 border border-white/10 mb-3">
+            <div class="flex items-center justify-between mb-2">
+              <div class="text-sm font-bold">HRV 恢复趋势 (ms)</div>
+              <button onclick="openLogModal('bpm')" class="px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-300 text-xs font-bold">记录 HRV</button>
+            </div>
+            <div class="relative h-36"><canvas id="hrvChart"></canvas></div>
+          </div>
+
+          <div class="bg-[#1c1c1e] rounded-3xl p-4 border border-white/10 mb-4">
+            <div class="flex items-center justify-between mb-2">
+              <div class="text-sm font-bold">本周静息心率趋势 (BPM)</div>
+              <button onclick="openLogModal('bpm')" class="px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 text-xs font-bold">同步心率</button>
+            </div>
+            <div class="relative h-36"><canvas id="bodyChart"></canvas></div>
+          </div>
+
+          <!-- 60-day Baseline & Apple Watch Disclaimer -->
+          <div class="px-1 space-y-3 text-[11px] leading-relaxed text-white/55">
+            <p class="font-medium text-white/75">各项身体指标的正常衡量范围，是基于你过去 60 天的平均数据计算而得，所以因人而异。</p>
+            <p>温馨提醒：我们建议您在睡觉的时候佩戴 Apple Watch，以收集关键的身体数据，方便我们进行健康评估。但它不是医学设备，不能取代专业医疗建议，它所提供的数据仅供参考，并可能受到外部因素的影响。</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCareTab() {
+      return `
+        <div class="pt-2 pb-4">
+          <h1 class="text-2xl font-extrabold mb-1">关心</h1>
+          <p class="text-xs text-white/55 mb-4">与家人好友互相查看 Perfect Day 进度并送上鼓励</p>
+          <div class="space-y-3">
+            ${state.careFriends.map(f => `
+              <div class="bg-[#1c1c1e] border border-white/10 rounded-3xl p-4 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-full bg-white/10 flex items-center justify-center text-xl">${f.avatar}</div>
+                  <div>
+                    <div class="text-sm font-bold">${f.name} · <span class="text-emerald-400">${f.score}%</span></div>
+                    <div class="text-xs text-white/55">${f.status}</div>
+                  </div>
+                </div>
+                <button onclick="cheerFriend('${f.id}')" class="px-3.5 py-1.5 rounded-full text-xs font-bold ${f.cheered ? 'bg-white/10 text-white/60' : 'bg-pink-500 text-white'}">
+                  ${f.cheered ? '已鼓励 ✓' : '拍一拍 👏'}
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderChallengesTab() {
+      return `
+        <div class="pt-2 pb-4">
+          <h1 class="text-2xl font-extrabold mb-1">挑战</h1>
+          <p class="text-xs text-white/55 mb-4">完成阶段目标，收集你的成长徽章</p>
+          <div class="space-y-3">
+            ${state.challenges.map(c => {
+              const pct = Math.round((c.progress / c.total) * 100);
+              return `
+                <div class="bg-[#1c1c1e] border border-white/10 rounded-3xl p-4">
+                  <div class="flex items-start justify-between mb-2">
+                    <div>
+                      <div class="text-sm font-extrabold">${c.title}</div>
+                      <div class="text-xs text-white/55 mt-0.5">${c.desc}</div>
+                    </div>
+                    <button onclick="toggleChallenge('${c.id}')" class="px-3 py-1 rounded-full text-xs font-bold ${c.joined ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white text-black'}">
+                      ${c.joined ? '进行中' : '加入挑战'}
+                    </button>
+                  </div>
+                  <div class="h-2 rounded-full bg-white/10 overflow-hidden mt-3">
+                    <div class="h-full bg-gradient-to-r ${c.color} rounded-full" style="width:${pct}%"></div>
+                  </div>
+                  <div class="flex justify-between text-[11px] text-white/50 mt-1.5">
+                    <span>进度 ${c.progress} / ${c.total} 天</span>
+                    <span>${pct}%</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderInsightsTab() {
+      const scores = [6,7,8,9,10,11,12].map(day => calcDayScore(state.days[day]));
+      const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+      return `
+        <div class="pt-2 pb-4">
+          <h1 class="text-2xl font-extrabold mb-1">洞悉</h1>
+          <p class="text-xs text-white/55 mb-4">结合 Apple Watch Series 10 数据生成的周报分析</p>
+
+          <div class="grid grid-cols-2 gap-3 mb-4">
+            <div class="bg-[#1c1c1e] border border-white/10 rounded-2xl p-3.5">
+              <div class="text-xs text-white/55">7 日平均达成率</div>
+              <div class="text-3xl font-black text-emerald-400 mt-1">${avg}%</div>
+            </div>
+            <div class="bg-[#1c1c1e] border border-white/10 rounded-2xl p-3.5">
+              <div class="text-xs text-white/55">最佳表现日</div>
+              <div class="text-3xl font-black text-amber-300 mt-1">${Math.max(...scores)}%</div>
+            </div>
+          </div>
+
+          <div class="bg-[#1c1c1e] border border-white/10 rounded-3xl p-4 mb-4">
+            <div class="text-sm font-bold mb-3">本周 Perfect Day 达成率（%）</div>
+            <div class="relative h-52">
+              <canvas id="insightsChart"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-gradient-to-br from-indigo-950/60 to-zinc-900 border border-indigo-400/20 rounded-3xl p-4">
+            <div class="text-xs font-bold text-indigo-300 mb-1">Series 10 智能洞悉</div>
+            <p class="text-xs text-white/80 leading-relaxed">你的夜间呼吸波动保持在 0–2 次的安全区间，手腕温度与过去 60 天基线吻合，且步行达标日的 HRV 平均高出 11 ms。</p>
+          </div>
+        </div>
+      `;
+    }
+
+    // ---------- Actions ----------
+    function selectDay(day) {
+      state.selectedDay = day;
+      render();
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      render();
+      document.getElementById('main-scroll').scrollTop = 0;
+    }
+
+    function cheerFriend(id) {
+      const f = state.careFriends.find(x => x.id === id);
+      if (f && !f.cheered) {
+        f.cheered = true;
+        render();
+        showToast(`已给 ${f.name} 发送鼓励 👏`);
+      }
+    }
+
+    function toggleChallenge(id) {
+      const c = state.challenges.find(x => x.id === id);
+      if (c) {
+        c.joined = !c.joined;
+        render();
+        showToast(c.joined ? `已加入「${c.title}」` : `已退出「${c.title}」`);
+      }
+    }
+
+    function destroyCharts() {
+      activeCharts.forEach(c => c.destroy());
+      activeCharts = [];
+    }
+
+    function initTabCharts() {
+      destroyCharts();
+      if (state.activeTab === 'body') {
+        const tempCtx = document.getElementById('tempChart');
+        if (tempCtx && window.Chart) {
+          const temps = [6,7,8,9,10,11,12].map(day => state.days[day].temp !== null ? state.days[day].temp : 35.5);
+          activeCharts.push(new Chart(tempCtx, {
+            type: 'line',
+            data: {
+              labels: ['6日', '7日', '8日', '9日', '10日', '11日', '12日'],
+              datasets: [{
+                label: '手腕温度 (°C)',
+                data: temps,
+                borderColor: '#818cf8',
+                backgroundColor: 'rgba(129, 140, 248, 0.16)',
+                fill: true,
+                tension: 0.35,
+                pointRadius: 4,
+                pointBackgroundColor: '#ffffff'
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { grid: { display: false }, ticks: { color: '#a1a1aa', font: { size: 11 } } },
+                y: { grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#a1a1aa', font: { size: 11 } }, suggestedMin: 35.0, suggestedMax: 36.5 }
+              }
+            }
+          }));
+        }
+        const hrvCtx = document.getElementById('hrvChart');
+        if (hrvCtx && window.Chart) {
+          const hrvs = [6,7,8,9,10,11,12].map(day => state.days[day].hrv || 52);
+          activeCharts.push(new Chart(hrvCtx, {
+            type: 'line',
+            data: {
+              labels: ['6日', '7日', '8日', '9日', '10日', '11日', '12日'],
+              datasets: [{
+                label: 'HRV (ms)',
+                data: hrvs,
+                borderColor: '#22d3ee',
+                backgroundColor: 'rgba(34, 211, 238, 0.16)',
+                fill: true,
+                tension: 0.35,
+                pointRadius: 4,
+                pointBackgroundColor: '#ffffff'
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { grid: { display: false }, ticks: { color: '#a1a1aa', font: { size: 11 } } },
+                y: { grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#a1a1aa', font: { size: 11 } }, suggestedMin: 30, suggestedMax: 90 }
+              }
+            }
+          }));
+        }
+        const ctx = document.getElementById('bodyChart');
+        if (ctx && window.Chart) {
+          const bpms = [6,7,8,9,10,11,12].map(day => state.days[day].bpm || 66);
+          activeCharts.push(new Chart(ctx, {
+            type: 'line',
+            data: {
+              labels: ['6日', '7日', '8日', '9日', '10日', '11日', '12日'],
+              datasets: [{
+                label: '静息心率',
+                data: bpms,
+                borderColor: '#fb7185',
+                backgroundColor: 'rgba(251, 113, 133, 0.15)',
+                fill: true,
+                tension: 0.35,
+                pointRadius: 4,
+                pointBackgroundColor: '#ffffff'
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { grid: { display: false }, ticks: { color: '#a1a1aa', font: { size: 11 } } },
+                y: { grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#a1a1aa', font: { size: 11 } }, suggestedMin: 55, suggestedMax: 85 }
+              }
+            }
+          }));
+        }
+      } else if (state.activeTab === 'insights') {
+        const ctx = document.getElementById('insightsChart');
+        if (ctx && window.Chart) {
+          const scores = [6,7,8,9,10,11,12].map(day => calcDayScore(state.days[day]));
+          activeCharts.push(new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: ['6日', '7日', '8日', '9日', '10日', '11日', '12日'],
+              datasets: [{
+                label: 'Perfect Day %',
+                data: scores,
+                backgroundColor: scores.map(s => s >= 80 ? '#34c759' : s >= 40 ? '#f59e0b' : '#52525b'),
+                borderRadius: 8
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { grid: { display: false }, ticks: { color: '#a1a1aa', font: { size: 11 } } },
+                y: { min: 0, max: 100, grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#a1a1aa', font: { size: 11 } } }
+              }
+            }
+          }));
+        }
+      }
+    }
+
+    function render() {
+      const _t0 = performance.now();
+      const container = document.getElementById('tab-content');
+      if (state.activeTab === 'today') container.innerHTML = renderToday();
+      else if (state.activeTab === 'body') container.innerHTML = renderBodyTab();
+      else if (state.activeTab === 'care') container.innerHTML = renderCareTab();
+      else if (state.activeTab === 'challenges') container.innerHTML = renderChallengesTab();
+      else if (state.activeTab === 'insights') container.innerHTML = renderInsightsTab();
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === state.activeTab;
+        btn.className = `nav-btn flex flex-col items-center justify-center py-1.5 rounded-[24px] transition-colors ${
+          isActive ? 'bg-[#3a6b73]/75 text-white' : 'text-white/60 hover:text-white'
+        }`;
+      });
+
+      initTabCharts();
+      perfState.renderMs = performance.now() - _t0;
+      const hud = document.getElementById('perf-hud');
+      if (hud && perfState.showHud) {
+        hud.textContent = `${perfState.fps} FPS · ${perfState.renderMs.toFixed(1)}ms`;
+      }
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    render();
+  </script>
+</body>
+</html>
